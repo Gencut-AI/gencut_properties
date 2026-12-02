@@ -102,3 +102,43 @@ body {
   animation: fill 0.45s ease-out both;
   animation-delay: calc(var(--i, 0) * 60ms + var(--s, 0) * 90ms + 200ms);
 }
+
+/* A chip that has just appeared (live ZIP-code counts) pops in. */
+@keyframes chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.chip-in {
+  animation: chip-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+/* Anything tappable sinks slightly while pressed. */
+.press {
+  transition:
+    transform 0.12s ease-out,
+    background-color 0.15s,
+    box-shadow 0.2s;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+/* Something that needs the agent now breathes a soft flamingo glow. */
+@keyframes glow-attention {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(239 95 130 / 0);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(239 95 130 / 0.12);
+  }
+}
+.glow-attention {
+  animation: glow-attention 2.4s ease-in-out infinite;
+}

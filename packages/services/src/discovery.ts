@@ -482,6 +482,37 @@ export async function storeZipIndex(sql: Sql, countyCode: string, file: string, 
  * when another county's roll has it. Empty when the county has not been read
  * yet: nothing is rejected on a guess.
  */
+export interface ZipHomes {
+  readonly zip: string;
+  /** Homes on the chosen county's roll; null while that county has not been counted yet. */
+  readonly homes: number | null;
+  /** When it has no homes here: the market whose roll does have homes in it. */
+  readonly otherMarket: MarketKey | null;
+}
+
+/**
+ * Homes per ZIP code on the chosen county's roll, for live feedback while an agent picks ZIP codes.
+ * Reads only county-wide counts (public roll data), never workspace data. At most 30 ZIP codes.
+ */
+export async function homesInZips(db: Db, market: MarketKey, zips: readonly string[]): Promise<ZipHomes[]> {
+  const wanted = [...new Set(zips.filter((z) => /^\d{5}$/.test(z)))].slice(0, 30);
+  if (wanted.length === 0) return [];
+  const county = marketCountyCode(market);
+  const [rows, [read]] = await Promise.all([
+    db<{ county_code: string; zip: string; homes: number }[]>`
+      SELECT county_code, zip, homes FROM county_zip_counts WHERE zip = ANY(${wanted}::text[])
+    `,
+    db<{ counted: boolean }[]>`SELECT EXISTS (SELECT 1 FROM county_zip_counts WHERE county_code = ${county}) AS counted`,
+  ]);
+  const counted = read?.counted === true;
+  return wanted.map((zip) => {
+    const here = rows.find((r) => r.county_code === county && r.zip === zip);
+    const homes = counted ? (here?.homes ?? 0) : null;
+    const other = homes === 0 ? rows.find((r) => r.zip === zip && r.county_code !== county && r.homes > 0) : undefined;
+    return { zip, homes, otherMarket: (other && MARKETS.find((m) => m.countyCode === other.county_code)?.key) ?? null };
+  });
+}
+
 export async function zipsWithoutHomes(db: Db, market: MarketKey, zips: readonly string[]): Promise<{ zip: string; otherMarket: MarketKey | null }[]> {
   if (zips.length === 0) return [];
   const county = marketCountyCode(market);

@@ -13,7 +13,8 @@ export function profileToFormValues(p: BusinessProfile | null): ProfileFormValue
     market: p?.market ?? 'miami-dade',
     specialty: p?.specialty ?? '',
     focusZips: p?.focusZips.join(' ') ?? '',
-    propertyUses: p ? [...p.propertyUses] : [],
+    // A new agent starts with the common residential types ticked; one less thing to work out.
+    propertyUses: p ? [...p.propertyUses] : ['single_family', 'condo', 'townhouse'],
     minValue: p?.minValue != null ? usd.format(p.minValue) : '',
     maxValue: p?.maxValue != null ? usd.format(p.maxValue) : '',
     includeLargeBuildings: p?.includeLargeBuildings ?? false,

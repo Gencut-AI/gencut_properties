@@ -384,3 +384,17 @@ can give exact purchase dates.
 - **The sign-in email also carries its code (`{{ .Token }}`).** The "Check your inbox" screen has a code box (`verifyOtp` with type `email`), plus "Send a new email", "Use a different email" and a check-your-spam hint.
   - Links and codes last 24 hours (Email OTP expiration 86400).
 - Email sign-in stays as the fallback. There's no invite or referral state to carry through sign-up in this app.
+
+## D-037 · 2026-12-02 · A save button agents can tap, and a shorter first run
+
+**Why:** on 2 Dec, three of the five outside agents had signed in and never saved the setup form, and a fourth had found nothing since October. Checking on a 390 × 844 phone screen showed why the first three stalled:
+- The form's save bar was fixed to the bottom of the screen, under the tab bar (`z-10`). Only a sliver showed, and a tap hit "Buyers". The Profile page shares the form, so edits on a phone could not be saved either.
+- The form asked twelve questions, the ZIP codes from memory, and had no property type ticked, so a first save failed.
+- The fourth agent saved P.O.-box ZIP codes (33002–33005, 33299) in October, before ZIP codes were checked on save (no homes on the roll, so discovery found nothing).
+
+**Decision:**
+- The save bar is `sticky`, 4 rem plus the safe area above the bottom of the screen, `z-20`: above the tab bar on phones, in the flow on wider screens.
+- **First run (`ProfileForm quick`)** asks only name, brokerage, phone, market, ZIP codes and property types; single-family, condos and townhouses start ticked. License number, specialty, office address and price range wait for Profile. The button reads "Find my first leads".
+- **ZIP codes show their homes as they are typed** (`homesInZips`, `checkZipsAction`): the count on the county roll, "no homes (P.O. boxes?)", or the market the ZIP is in. Reads county-wide counts only. Saving still runs `zipsWithoutHomes`.
+- **Home flags saved ZIP codes with no homes** and links to Profile; when none of them has homes, the "Reading public records" panel is hidden, since it would never finish.
+- First motion utilities in `globals.css`: `press`, `chip-in`, `glow-attention`; the existing reduced-motion rule turns them off.

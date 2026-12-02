@@ -1,4 +1,4 @@
-import { MARKETS, MARKET_LAG_MONTHS, getAgentDashboard, getBusinessProfile, getDiscoveryStatus, getPermissions, outcomeReport } from '@gencut/services';
+import { MARKETS, MARKET_LAG_MONTHS, getAgentDashboard, getBusinessProfile, getDiscoveryStatus, getPermissions, homesInZips, outcomeReport } from '@gencut/services';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -20,6 +20,8 @@ const TYPE_LABELS: Record<string, string> = {
   other: 'Other',
 };
 
+const focusCount = (zips: readonly string[]) => new Set(zips).size;
+
 function greeting(now: Date): string {
   const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/New_York' }).format(now));
   return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -29,12 +31,15 @@ export default async function HomePage() {
   const { ctx, workspace } = await requireSession();
   const profile = await getBusinessProfile(db(), ctx, workspace.workspaceId);
   if (!profile) redirect('/onboarding');
-  const [permissions, discovery, dashboard, outcomes] = await Promise.all([
+  const [permissions, discovery, dashboard, outcomes, zipHomes] = await Promise.all([
     getPermissions(db(), ctx, workspace.workspaceId),
     getDiscoveryStatus(db(), ctx, workspace.workspaceId),
     getAgentDashboard(db(), ctx, workspace.workspaceId),
     outcomeReport(db(), ctx, workspace.workspaceId),
+    homesInZips(db(), profile.market, profile.focusZips),
   ]);
+  // Profiles saved before ZIP codes were checked can hold ones with no homes (P.O. boxes); they find nothing.
+  const emptyZips = zipHomes.filter((z) => z.homes === 0).map((z) => z.zip);
   const contactOn = Object.entries(permissions.contact).filter(([, on]) => on).map(([c]) => c);
   const firstName = profile.licenseeName.split(' ')[0];
   const market = MARKETS.find((m) => m.key === profile.market)?.label ?? profile.market;
@@ -55,6 +60,22 @@ export default async function HomePage() {
           Open your leads
         </Link>
       </section>
+
+      {emptyZips.length > 0 && (
+        <section role="alert" className="glow-attention rounded-panel border border-flamingo/40 bg-[#fdf1f4] p-6">
+          <h2 className="display text-2xl font-semibold">
+            {emptyZips.length === focusCount(profile.focusZips) ? 'Your ZIP codes have no homes to check' : 'Some of your ZIP codes have no homes'}
+          </h2>
+          <p className="mt-2 max-w-[65ch] text-ink-soft">
+            {emptyZips.join(', ')} {emptyZips.length === 1 ? 'has' : 'have'} no homes on the {market} property roll, usually because{' '}
+            {emptyZips.length === 1 ? 'it is a P.O.-box ZIP code' : 'they are P.O.-box ZIP codes'}. Add the ZIP codes of the neighborhoods you work
+            and GenCut starts looking there within minutes.
+          </p>
+          <Link href="/profile" className="press mt-4 inline-flex h-11 items-center rounded-full bg-bay px-6 text-sm font-medium text-paper hover:bg-bay-deep">
+            Fix my ZIP codes
+          </Link>
+        </section>
+      )}
 
       {discovery.status !== 'ready' && <DiscoveryStatusPanel view={discovery} countyName={market.replace(/ County$/, '')} />}
 

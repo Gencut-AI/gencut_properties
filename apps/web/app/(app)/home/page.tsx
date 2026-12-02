@@ -77,7 +77,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {discovery.status !== 'ready' && <DiscoveryStatusPanel view={discovery} countyName={market.replace(/ County$/, '')} />}
+      {discovery.status !== 'ready' && emptyZips.length < focusCount(profile.focusZips) && <DiscoveryStatusPanel view={discovery} countyName={market.replace(/ County$/, '')} />}
 
       <DashboardTiles d={dashboard} />
 

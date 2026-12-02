@@ -66,7 +66,7 @@ export function ProfileForm({
   });
 
   return (
-    <form action={action} className="flex flex-col gap-8 pb-28 sm:pb-0" noValidate>
+    <form action={action} className="flex flex-col gap-8" noValidate>
       <input type="hidden" name="next" value={next} />
       {state.status === 'error' && (
         <p className="rounded-xl bg-[#fde7ec] p-4 text-sm text-[#7d1830]" role="alert">
@@ -183,11 +183,12 @@ export function ProfileForm({
         )}
       </fieldset>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-glass-deep bg-paper/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-0">
+      {/* On phones the bar sticks just above the tab bar (h-16 plus the safe area); fixed to the bottom it sat under it and could not be tapped. */}
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 -mx-5 border-t border-glass-deep bg-paper/95 px-5 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         <button
           type="submit"
           disabled={pending}
-          className="h-14 w-full rounded-xl bg-bay text-lg font-semibold text-paper transition-colors hover:bg-bay-deep disabled:opacity-60 sm:w-auto sm:px-8"
+          className="press h-14 w-full rounded-xl bg-bay text-lg font-semibold text-paper transition-colors hover:bg-bay-deep disabled:opacity-60 sm:w-auto sm:px-8"
         >
           {pending ? 'Saving…' : submitLabel}
         </button>

@@ -215,7 +215,7 @@ function Approve({ campaignId, action: a }: { campaignId: string; action: NonNul
         </label>
         <ErrorNote state={state} />
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={pending} className={primary}>
+          <button type="submit" disabled={pending} className={`${primary} glow-primary`}>
             {pending ? 'Sending…' : 'Approve and send'}
           </button>
         </div>

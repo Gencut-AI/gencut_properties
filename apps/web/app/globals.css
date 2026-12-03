@@ -142,3 +142,129 @@ body {
 .glow-attention {
   animation: glow-attention 2.4s ease-in-out infinite;
 }
+
+/* ---------------------------------------------------------------------------
+ * Motion (D-038). Subtle and quick: things respond to a press, the next step
+ * glows, screens settle in. All of it sits inside no-preference, so anyone who
+ * asks their device for less motion gets none of it.
+ * ------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Press: buttons and links shaped as buttons sink slightly; cards a little less. */
+  :where(button:not(:disabled), a[class*='rounded-full'], a[class*='rounded-xl'], a[class*='rounded-lg'], summary) {
+    transition:
+      transform 0.14s cubic-bezier(0.2, 0.8, 0.3, 1),
+      box-shadow 0.25s ease,
+      background-color 0.15s,
+      color 0.15s,
+      border-color 0.2s;
+  }
+  :where(button:not(:disabled), a[class*='rounded-full'], a[class*='rounded-xl'], a[class*='rounded-lg']):active {
+    transform: scale(0.97);
+  }
+
+  /* Cards that are links lift toward the pointer and settle when pressed. */
+  a[class*='rounded-panel'] {
+    transition:
+      transform 0.22s cubic-bezier(0.2, 0.8, 0.3, 1),
+      box-shadow 0.25s ease,
+      border-color 0.2s,
+      background-color 0.2s;
+  }
+  a[class*='rounded-panel']:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px -14px rgb(16 36 43 / 0.28);
+  }
+  a[class*='rounded-panel']:active {
+    transform: translateY(0) scale(0.985);
+    box-shadow: 0 4px 12px -8px rgb(16 36 43 / 0.25);
+  }
+
+  /* Primary actions glow in Biscayne teal when pointed at or focused. */
+  :is(button, a)[class*='bg-bay']:not(:disabled):is(:hover, :focus-visible) {
+    box-shadow: 0 10px 26px -8px rgb(15 110 115 / 0.6);
+  }
+
+  /* The one action that sends something breathes, so the next step is obvious. */
+  @keyframes glow-primary {
+    0%,
+    100% {
+      box-shadow:
+        0 0 0 0 rgb(15 110 115 / 0.35),
+        0 8px 22px -10px rgb(15 110 115 / 0.5);
+    }
+    50% {
+      box-shadow:
+        0 0 0 7px rgb(15 110 115 / 0),
+        0 10px 28px -8px rgb(15 110 115 / 0.7);
+    }
+  }
+  .glow-primary:not(:disabled) {
+    animation: glow-primary 2.6s ease-in-out infinite;
+  }
+
+  /* Screens settle in: each top-level section rises a few pixels, one after another. */
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  main > *,
+  main > * > section,
+  main > * > div > a[class*='rounded-panel'] {
+    animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  main > :nth-child(2),
+  main > * > :nth-child(2) {
+    animation-delay: 0.06s;
+  }
+  main > :nth-child(3),
+  main > * > :nth-child(3) {
+    animation-delay: 0.12s;
+  }
+  main > :nth-child(4),
+  main > * > :nth-child(4) {
+    animation-delay: 0.18s;
+  }
+  main > * > :nth-child(n + 5) {
+    animation-delay: 0.24s;
+  }
+
+  /* Score rings fill from empty as they appear. */
+  @keyframes score-fill {
+    from {
+      stroke-dasharray: 0 200;
+    }
+  }
+  .score-arc {
+    animation: score-fill 0.9s 0.15s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+
+  /* Tabs: the marker glides to the current tab; desktop links get an underline that grows. */
+  .tab-marker {
+    transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.3, 1.15);
+  }
+  .nav-underline::after {
+    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}
+
+.tab-marker-bar {
+  box-shadow: 0 2px 12px 1px rgb(15 110 115 / 0.55);
+}
+.nav-underline::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-bay);
+  transform: scaleX(0);
+}
+.nav-underline:hover::after {
+  transform: scaleX(0.5);
+}
+.nav-underline[aria-current='page']::after {
+  transform: scaleX(1);
+}

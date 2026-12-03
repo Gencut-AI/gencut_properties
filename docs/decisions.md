@@ -398,3 +398,16 @@ can give exact purchase dates.
 - **ZIP codes show their homes as they are typed** (`homesInZips`, `checkZipsAction`): the count on the county roll, "no homes (P.O. boxes?)", or the market the ZIP is in. Reads county-wide counts only. Saving still runs `zipsWithoutHomes`.
 - **Home flags saved ZIP codes with no homes** and links to Profile; when none of them has homes, the "Reading public records" panel is hidden, since it would never finish.
 - First motion utilities in `globals.css`: `press`, `chip-in`, `glow-attention`; the existing reduced-motion rule turns them off.
+
+## D-038 · 2026-12-03 · Motion: presses, glows and screens that settle in
+
+**Why:** Paul asked for sleek, subtle animation: features that respond when pressed, and glow in the places that matter. The phone tab bar also never showed which screen was open.
+
+**Decision:**
+- **One shared set of rules in `globals.css`, not per-component code**, so every current and future button, link-button and card behaves the same. All of it sits inside `@media (prefers-reduced-motion: no-preference)`: a device set to reduce motion gets no animation, press or glow (checked with Playwright's `reduced_motion`).
+  - Buttons and link-buttons scale to 97% while pressed. Link cards (`a.rounded-panel`) lift 2 px on hover and settle when pressed.
+  - Teal primary actions glow on hover and keyboard focus.
+  - "Approve and send" breathes (`glow-primary`): it is the one control that sends something.
+  - Each screen's top-level sections rise in, 60 ms apart; score rings fill from empty.
+- **The tab bar marks the current tab** (`nav-links.tsx`, `usePathname`). On phones a glowing teal marker slides to it; on wider screens the header link gets an underline. Sub-pages count as their section (an opportunity page is under Sellers). Links carry `aria-current="page"`.
+- No animation library: CSS only, so nothing is added to the bundle.

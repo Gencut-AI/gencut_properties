@@ -384,3 +384,30 @@ can give exact purchase dates.
 - **The sign-in email also carries its code (`{{ .Token }}`).** The "Check your inbox" screen has a code box (`verifyOtp` with type `email`), plus "Send a new email", "Use a different email" and a check-your-spam hint.
   - Links and codes last 24 hours (Email OTP expiration 86400).
 - Email sign-in stays as the fallback. There's no invite or referral state to carry through sign-up in this app.
+
+## D-037 · 2026-12-02 · A save button agents can tap, and a shorter first run
+
+**Why:** on 2 Dec, three of the five outside agents had signed in and never saved the setup form, and a fourth had found nothing since October. Checking on a 390 × 844 phone screen showed why the first three stalled:
+- The form's save bar was fixed to the bottom of the screen, under the tab bar (`z-10`). Only a sliver showed, and a tap hit "Buyers". The Profile page shares the form, so edits on a phone could not be saved either.
+- The form asked twelve questions, the ZIP codes from memory, and had no property type ticked, so a first save failed.
+- The fourth agent saved P.O.-box ZIP codes (33002–33005, 33299) in October, before ZIP codes were checked on save (no homes on the roll, so discovery found nothing).
+
+**Decision:**
+- The save bar is `sticky`, 4 rem plus the safe area above the bottom of the screen, `z-20`: above the tab bar on phones, in the flow on wider screens.
+- **First run (`ProfileForm quick`)** asks only name, brokerage, phone, market, ZIP codes and property types; single-family, condos and townhouses start ticked. License number, specialty, office address and price range wait for Profile. The button reads "Find my first leads".
+- **ZIP codes show their homes as they are typed** (`homesInZips`, `checkZipsAction`): the count on the county roll, "no homes (P.O. boxes?)", or the market the ZIP is in. Reads county-wide counts only. Saving still runs `zipsWithoutHomes`.
+- **Home flags saved ZIP codes with no homes** and links to Profile; when none of them has homes, the "Reading public records" panel is hidden, since it would never finish.
+- First motion utilities in `globals.css`: `press`, `chip-in`, `glow-attention`; the existing reduced-motion rule turns them off.
+
+## D-038 · 2026-12-03 · Motion: presses, glows and screens that settle in
+
+**Why:** Paul asked for sleek, subtle animation: features that respond when pressed, and glow in the places that matter. The phone tab bar also never showed which screen was open.
+
+**Decision:**
+- **One shared set of rules in `globals.css`, not per-component code**, so every current and future button, link-button and card behaves the same. All of it sits inside `@media (prefers-reduced-motion: no-preference)`: a device set to reduce motion gets no animation, press or glow (checked with Playwright's `reduced_motion`).
+  - Buttons and link-buttons scale to 97% while pressed. Link cards (`a.rounded-panel`) lift 2 px on hover and settle when pressed.
+  - Teal primary actions glow on hover and keyboard focus.
+  - "Approve and send" breathes (`glow-primary`): it is the one control that sends something.
+  - Each screen's top-level sections rise in, 60 ms apart; score rings fill from empty.
+- **The tab bar marks the current tab** (`nav-links.tsx`, `usePathname`). On phones a glowing teal marker slides to it; on wider screens the header link gets an underline. Sub-pages count as their section (an opportunity page is under Sellers). Links carry `aria-current="page"`.
+- No animation library: CSS only, so nothing is added to the bundle.

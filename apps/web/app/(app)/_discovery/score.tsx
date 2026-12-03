@@ -14,7 +14,7 @@ export function Score({ value, size = 'md' }: { value: number; size?: 'md' | 'lg
           fill="none"
           strokeWidth="4"
           strokeLinecap="round"
-          className="stroke-bay"
+          className="score-arc stroke-bay"
           strokeDasharray={`${(value / 100) * c} ${c}`}
         />
       </svg>

@@ -1,6 +1,6 @@
 'use server';
 
-import { isServiceError, saveBusinessProfile } from '@gencut/services';
+import { MARKETS, type MarketKey, type ZipHomes, homesInZips, isServiceError, saveBusinessProfile } from '@gencut/services';
 import { redirect } from 'next/navigation';
 import { db } from '../../../lib/db.ts';
 import { requestDiscoveryRun } from '../../../lib/discovery-trigger.ts';
@@ -72,4 +72,11 @@ export async function saveProfileAction(_prev: ProfileFormState, form: FormData)
   const run = await requestDiscoveryRun();
   console.log(`[profile-save] ${JSON.stringify({ discoveryRun: run })}`);
   redirect(safeNextPath(text('next'), '/home'));
+}
+
+/** Live feedback while an agent types ZIP codes: homes per ZIP on the county roll. Signed-in users only. */
+export async function checkZipsAction(market: string, zipsText: string): Promise<ZipHomes[]> {
+  await requireSession();
+  if (!MARKETS.some((m) => m.key === market)) return [];
+  return homesInZips(db(), market as MarketKey, zipsText.split(/[\s,;]+/).filter(Boolean));
 }

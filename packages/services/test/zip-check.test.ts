@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
 import { migrateUp } from '../../db/src/migrate.ts';
 import { type TestDb, createTestDb } from '../../db/test/helpers.ts';
-import { ServiceError, type Sql, createDb, ensureWorkspace, saveBusinessProfile, storeZipIndex, zipIndexDue, zipsWithoutHomes } from '../src/index.ts';
+import { ServiceError, type Sql, createDb, ensureWorkspace, homesInZips, saveBusinessProfile, storeZipIndex, zipIndexDue, zipsWithoutHomes } from '../src/index.ts';
 
 // Synthetic counts. Not a real roll.
 const profile = (zips: string[], market = 'miami-dade') => ({ licenseeName: 'Ana Test', brokerageName: 'Example Bay Realty LLC', market, focusZips: zips, propertyUses: ['single_family'] });
@@ -45,5 +45,14 @@ describe('focus ZIP codes must have homes in the chosen county', () => {
     assert.deepEqual(saved.focusZips, ['33180', '33160']);
     assert.deepEqual((await saveBusinessProfile(sql, u, workspaceId, profile(['33004'], 'broward'))).focusZips, ['33004']);
     assert.deepEqual(await zipsWithoutHomes(sql, 'palm-beach', ['33401']), [], 'a county not read yet rejects nothing');
+
+    // Live feedback while typing: the count per ZIP, null while the county is not counted yet.
+    assert.deepEqual(await homesInZips(sql, 'miami-dade', ['33180', '33002', '33004', '33180', 'abc']), [
+      { zip: '33180', homes: 18796, otherMarket: null },
+      { zip: '33002', homes: 0, otherMarket: null },
+      { zip: '33004', homes: 0, otherMarket: 'broward' },
+    ]);
+    assert.deepEqual(await homesInZips(sql, 'palm-beach', ['33401']), [{ zip: '33401', homes: null, otherMarket: null }]);
+    assert.deepEqual(await homesInZips(sql, 'miami-dade', []), []);
   });
 });

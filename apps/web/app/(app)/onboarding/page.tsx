@@ -14,12 +14,13 @@ export default async function OnboardingPage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <h1 className="display text-4xl font-bold">Tell GenCut about your business</h1>
+      <h1 className="display text-4xl font-bold">Where should GenCut look?</h1>
       <p className="mt-3 max-w-[56ch] text-ink-soft">
-        This is how GenCut knows where to look for opportunities and how to sign the campaigns it makes. It takes about two minutes.
+        Your name, your brokerage and the ZIP codes you work. That is all GenCut needs to start finding owners likely to sell; it signs
+        every letter with these details.
       </p>
       <div className="mt-10">
-        <ProfileForm initial={profileToFormValues(null)} submitLabel="Save and continue" next="/home" />
+        <ProfileForm initial={profileToFormValues(null)} submitLabel="Find my first leads" next="/home" quick />
       </div>
     </div>
   );

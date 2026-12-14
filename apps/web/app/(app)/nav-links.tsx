@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { type IconName, NavIcon } from './nav-icons.tsx';
 
 export interface NavItem {
   readonly href: string;
   readonly label: string;
   readonly short: string;
+  readonly icon: IconName;
 }
 
 /** The tab a path belongs to: its own tab, or the one whose section it is in (an opportunity page is under Sellers). */
@@ -14,18 +16,19 @@ function activeIndex(items: readonly NavItem[], path: string): number {
   return items.findIndex((n) => path === n.href || path.startsWith(`${n.href}/`));
 }
 
-/** Header links on wider screens: the current one is marked and underlined. */
-export function HeaderNav({ items }: { items: readonly NavItem[] }) {
+/** Desktop sidebar links: icon and label, the current one on a soft teal pill. */
+export function SideNav({ items }: { items: readonly NavItem[] }) {
   const active = activeIndex(items, usePathname());
   return (
-    <nav aria-label="Main" className="hidden gap-6 sm:flex">
+    <nav aria-label="Main" className="flex flex-col gap-1">
       {items.map((n, i) => (
         <Link
           key={n.href}
           href={n.href}
           aria-current={i === active ? 'page' : undefined}
-          className="nav-underline relative py-1 text-ink-soft hover:text-ink aria-[current=page]:text-ink"
+          className="nav-pill flex h-11 items-center gap-3 rounded-xl px-3.5 text-[0.95rem] font-medium text-ink-soft hover:bg-glass/60 hover:text-ink aria-[current=page]:bg-glass aria-[current=page]:font-semibold aria-[current=page]:text-bay-deep"
         >
+          <NavIcon name={n.icon} size={20} />
           {n.label}
         </Link>
       ))}
@@ -33,30 +36,24 @@ export function HeaderNav({ items }: { items: readonly NavItem[] }) {
   );
 }
 
-/** The phone tab bar: a glowing marker slides to the current tab. */
+/** The phone tab bar: icon over label, the current tab's icon on a soft teal pill. */
 export function TabBar({ items }: { items: readonly NavItem[] }) {
   const active = activeIndex(items, usePathname());
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-glass-deep bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-6 border-t border-glass bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      {active >= 0 && (
-        <span
-          aria-hidden="true"
-          className="tab-marker pointer-events-none absolute top-0 left-0 flex h-16 w-[calc(100%/6)] justify-center"
-          style={{ transform: `translateX(${active * 100}%)` }}
-        >
-          <span className="tab-marker-bar h-[3px] w-8 rounded-b-full bg-bay" />
-        </span>
-      )}
       {items.map((n, i) => (
         <Link
           key={n.href}
           href={n.href}
           aria-current={i === active ? 'page' : undefined}
-          className="flex h-16 items-center justify-center text-[0.75rem] font-medium text-ink-soft aria-[current=page]:font-semibold aria-[current=page]:text-bay-deep"
+          className="group flex h-16 flex-col items-center justify-center gap-0.5 text-[0.65rem] font-medium text-ink-soft aria-[current=page]:font-bold aria-[current=page]:text-bay-deep"
         >
+          <span className="nav-pill flex h-7 w-11 items-center justify-center rounded-full group-aria-[current=page]:bg-glass">
+            <NavIcon name={n.icon} size={21} />
+          </span>
           {n.short}
         </Link>
       ))}

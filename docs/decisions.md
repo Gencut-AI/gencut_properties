@@ -411,3 +411,13 @@ can give exact purchase dates.
   - Each screen's top-level sections rise in, 60 ms apart; score rings fill from empty.
 - **The tab bar marks the current tab** (`nav-links.tsx`, `usePathname`). On phones a glowing teal marker slides to it; on wider screens the header link gets an underline. Sub-pages count as their section (an opportunity page is under Sellers). Links carry `aria-current="page"`.
 - No animation library: CSS only, so nothing is added to the bundle.
+
+## D-039 · 2026-12-11 · New light UI: icon navigation, desktop sidebar, chat entry
+
+**Why:** Paul approved new mockups (light mode only; night mode is deferred). The six tabs were text-only on phones and a header row on desktop.
+
+**Decision:**
+- **Navigation** (`nav-icons.tsx`, `nav-links.tsx`, `layout.tsx`): one set of six icons (Home, Leads, Sellers, Buyers, Campaigns, Profile), 24 px grid, 1.8 stroke, round caps. Phones get the icon-over-label tab bar with the current tab on a soft teal pill; from `md` (768 px) up there is a fixed 15 rem sidebar with the GenCut mark, the same links, and the workspace name with Sign out. The "Opportunities" link is now labeled Sellers everywhere, as on the phone.
+- **Chat entry** (`ask-gencut.tsx`): the assistant lives in WhatsApp; the web has no chat backend, so the entry is a link, never an input. A centered prompt bar on desktop and a small ribbon above the tab bar on phones. A linked agent opens the GenCut WhatsApp chat; everyone else goes to Profile's WhatsApp section. A web chat is a later milestone and must use the same services as the WhatsApp assistant.
+- `--color-paper` is now white (the mockups' background). Light only: no dark theme tokens yet.
+- The tab marker and header underline motion from D-038 are replaced by a color transition on the pill (`nav-pill`); still inside the reduced-motion rule.

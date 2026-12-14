@@ -10,7 +10,7 @@
 @theme {
   --color-ink: #10242b;
   --color-ink-soft: #3d555c;
-  --color-paper: #fafbfa;
+  --color-paper: #ffffff;
   --color-glass: #e4eeeb;
   --color-glass-deep: #c9dcd7;
   --color-bay: #0f6e73;
@@ -240,31 +240,8 @@ body {
     animation: score-fill 0.9s 0.15s cubic-bezier(0.3, 0.7, 0.2, 1) both;
   }
 
-  /* Tabs: the marker glides to the current tab; desktop links get an underline that grows. */
-  .tab-marker {
-    transition: transform 0.35s cubic-bezier(0.3, 0.9, 0.3, 1.15);
+  /* Tabs and sidebar links: the pill eases in. */
+  .nav-pill {
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
-  .nav-underline::after {
-    transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.3, 1);
-  }
-}
-
-.tab-marker-bar {
-  box-shadow: 0 2px 12px 1px rgb(15 110 115 / 0.55);
-}
-.nav-underline::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  bottom: -2px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-bay);
-  transform: scaleX(0);
-}
-.nav-underline:hover::after {
-  transform: scaleX(0.5);
-}
-.nav-underline[aria-current='page']::after {
-  transform: scaleX(1);
 }

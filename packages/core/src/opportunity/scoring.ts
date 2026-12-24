@@ -1,5 +1,5 @@
 /**
- * Seller-opportunity scoring, version 3.
+ * Seller-opportunity scoring, version 5.
  *
  * Inputs are property facts from public assessment rolls — never personal or
  * protected characteristics (race, religion, national origin, sex, familial
@@ -20,8 +20,15 @@
  * ownership from one sharp revaluation (found in the 14 Oct 2026 cross-check,
  * docs/validation), so v3 claims ownership tenure only when the gap appears in
  * two consecutive rolls.
+ *
+ * v5 (D-040) uses the county's latest recorded transfer date where it is known, and
+ * falls back to the assessment gap where it is not. Ten years earns the full points and
+ * more years earn nothing extra: very long ownership goes with an owner's age, which
+ * must not steer the ranking.
  */
-export const SCORING_VERSION = 'seller-v4';
+export const SCORING_VERSION = 'seller-v5';
+
+import { type LastTransfer, MIN_SALE_PRICE } from '../sources/mdc-parcels.ts';
 
 export const PROPERTY_USES = ['single_family', 'condo', 'townhouse', 'multifamily', 'vacant_land', 'other'] as const;
 export type PropertyUse = (typeof PROPERTY_USES)[number];
@@ -70,6 +77,8 @@ export interface ParcelFacts {
   readonly assessedValue?: number;
   /** The same parcel on the previous year's final roll, when it was read. */
   readonly priorAssessment?: PriorAssessment;
+  /** Latest recorded transfer, from the county's parcel data. */
+  readonly lastTransfer?: LastTransfer;
   /** Sales recorded on the current and previous rolls, newest first. */
   readonly recentSales?: readonly RecentSale[];
   readonly units?: number;
@@ -112,6 +121,8 @@ export type ScoreResult =
 export const SIGNAL_CODES = [
   'absentee_owner',
   'out_of_state_owner',
+  'owned_10_years',
+  'owned_5_years',
   'long_held_strong',
   'long_held',
   'assessment_gap',
@@ -195,9 +206,9 @@ export function scoreSellerOpportunity(p: ParcelFacts, focus: AgentFocus, asOf: 
     add('estate_owner', 15, 'Owner of record is listed as an estate.', ['ownerName']);
   }
 
-  addTenure(p, add, asOf);
+  if (!addOwnershipLength(p, add, asOf)) addTenure(p, add, asOf);
 
-  const sale = p.recentSales?.find((s) => s.qualified || (s.price ?? 0) >= 10_000);
+  const sale = p.recentSales?.find((s) => s.qualified || (s.price ?? 0) >= MIN_SALE_PRICE) ?? recentTransfer(p.lastTransfer);
   if (sale) {
     const soldAt = new Date(Date.UTC(sale.year, (sale.month ?? 6) - 1, 15));
     if (asOf.getTime() - soldAt.getTime() < 3 * 365.25 * 24 * 3600 * 1000) {
@@ -221,6 +232,39 @@ export function scoreSellerOpportunity(p: ParcelFacts, focus: AgentFocus, asOf: 
     reasons,
     version: SCORING_VERSION,
   };
+}
+
+/** The county's transfer date as a sale, for one too new to be on the roll. */
+function recentTransfer(t: LastTransfer | undefined): RecentSale | undefined {
+  return t && (t.price ?? 0) >= MIN_SALE_PRICE ? { year: t.year, month: t.month, price: t.price ?? 0, qualified: false } : undefined;
+}
+
+/** Years owned that earn the full and the smaller long-ownership points. */
+export const LONG_HELD_YEARS = 10;
+export const HELD_YEARS = 5;
+
+/**
+ * Ownership length from the latest recorded transfer. Returns true when the date
+ * settles the question, so the assessment gap is not read as well. A transfer
+ * without a sale price (into a trust, between relatives) still sets a minimum:
+ * the owner of record has held the home at least that long. A recent one says
+ * nothing about how long the family has had it, so the gap decides.
+ */
+function addOwnershipLength(
+  p: ParcelFacts,
+  add: (code: string, points: number, text: string, facts: (keyof ParcelFacts)[]) => void,
+  asOf: Date,
+): boolean {
+  const t = p.lastTransfer;
+  if (!t) return false;
+  const years = Math.floor((asOf.getUTCFullYear() * 12 + asOf.getUTCMonth() - (t.year * 12 + t.month - 1)) / 12);
+  const sold = (t.price ?? 0) >= MIN_SALE_PRICE;
+  if (!sold && years < HELD_YEARS) return false;
+  const when = `${MONTHS[t.month - 1]} ${t.year}`;
+  const text = sold ? `Last sold in ${when}, about ${years} years ago.` : `Last changed hands in ${when}, without a sale price: held at least ${years} years.`;
+  if (years >= LONG_HELD_YEARS) add('owned_10_years', 30, text, ['lastTransfer']);
+  else if (years >= HELD_YEARS) add('owned_5_years', 15, text, ['lastTransfer']);
+  return true;
 }
 
 /** Long-ownership reasons from the assessment gap, claimed only as far as the rolls support. */

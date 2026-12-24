@@ -32,13 +32,13 @@ export type TriageStatus = (typeof TRIAGE_STATUSES)[number];
 export const FEED_VIEWS = ['active', 'saved', 'dismissed'] as const;
 export type FeedView = (typeof FEED_VIEWS)[number];
 
-/** Signals the feed can filter on. `long_held` covers both strengths of the long-ownership reason. */
+/** Signals the feed can filter on. `long_held` covers every long-ownership reason. */
 export const FEED_SIGNALS = ['absentee', 'out_of_state', 'long_held', 'estate'] as const;
 export type FeedSignal = (typeof FEED_SIGNALS)[number];
 const SIGNAL_REASON_CODES: Record<FeedSignal, string[]> = {
   absentee: ['absentee_owner'],
   out_of_state: ['out_of_state_owner'],
-  long_held: ['long_held_strong', 'long_held'],
+  long_held: ['owned_10_years', 'owned_5_years', 'long_held_strong', 'long_held'],
   estate: ['estate_owner'],
 };
 

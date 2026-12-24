@@ -85,6 +85,25 @@ describe('seller opportunity scoring v3', () => {
     assert.ok(codes(homestead).includes('long_held_strong'));
   });
 
+  it('uses the recorded transfer date for ownership length, and not the assessment gap as well', () => {
+    const at = (year: number, month: number, price: number | null) => eligible({ ...absenteeLongHeld, lastTransfer: { year, month, price } });
+    const tenure = (r: ReturnType<typeof at>) => r.reasons.filter((x) => /^(owned|long_held|assessment)/.test(x.code)).map((x) => [x.code, x.points]);
+    assert.deepEqual(tenure(at(2004, 3, 400_000)), [['owned_10_years', 30]]);
+    assert.match(at(2004, 3, 400_000).reasons.find((r) => r.code === 'owned_10_years')?.text ?? '', /^Last sold in March 2004, about 22 years ago\.$/);
+    assert.equal(at(1975, 3, 40_000).score, at(2016, 10, 400_000).score, 'more than ten years earns nothing extra');
+    assert.deepEqual(tenure(at(2016, 11, 400_000)), [['owned_5_years', 15]], 'a month short of ten years');
+    assert.deepEqual(tenure(at(2022, 6, 2_400_000)), [], 'the cross-check case: bought in 2022, whatever the gap says');
+    const sold = at(2025, 12, 900_000).reasons.find((r) => r.code === 'recent_purchase');
+    assert.equal(sold?.points, -30, 'a sale too new for the roll counts against the home');
+  });
+
+  it('reads a transfer without a sale price as a minimum, and only when it is old enough to say something', () => {
+    const at = (year: number) => eligible({ ...absenteeLongHeld, lastTransfer: { year, month: 5, price: 100 } }).reasons;
+    assert.match(at(2010).find((r) => r.code === 'owned_10_years')?.text ?? '', /without a sale price: held at least 16 years/);
+    assert.ok(at(2025).some((r) => r.code === 'long_held_strong'), 'a recent move into a trust: the gap still decides');
+    assert.ok(!at(2025).some((r) => r.code === 'recent_purchase'), 'and it is not a purchase');
+  });
+
   it('with one roll only, notes the gap without claiming how long it has been held', () => {
     const { priorAssessment: _p, ...oneRoll } = absenteeLongHeld;
     const gap = eligible(oneRoll).reasons.find((r) => r.code === 'assessment_gap');

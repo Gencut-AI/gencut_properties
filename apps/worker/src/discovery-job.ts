@@ -6,6 +6,7 @@
  * Logs carry counts and county/ZIP codes only — never owner names or addresses.
  */
 import {
+  type LastTransfer,
   type PriorRoll,
   type PropertyTransaction,
   type RollChoice,
@@ -20,6 +21,7 @@ import {
   rowZip,
 } from '@gencut/core';
 import {
+  PARCEL_IMPORT_VERSION,
   type Sql,
   claimCoverage,
   claimTransactionImport,
@@ -44,6 +46,7 @@ import {
   workspacesToScore,
 } from '@gencut/services';
 import type { RollSource } from './dor.ts';
+import type { OwnershipSource } from './ownership.ts';
 
 export interface DiscoveryRun {
   backfilled: number;
@@ -58,6 +61,8 @@ export interface DiscoveryRun {
 export async function runDiscovery(opts: {
   sql: Sql;
   source: RollSource;
+  /** Latest transfer dates. Without it, or when it fails, ownership length falls back to the assessment gap. */
+  ownership?: OwnershipSource;
   asOf: Date;
   log?: (line: string) => void;
 }): Promise<DiscoveryRun> {
@@ -140,8 +145,12 @@ export async function runDiscovery(opts: {
       if (!index) throw new Error('The roll file is empty.');
 
       if (zips.length) {
+        const { transfers, failed } = await readTransfers(opts.ownership, county, zips, log);
         let parcels = 0;
-        for (const [, list] of byZip) {
+        let dated = 0;
+        for (const [, roll] of byZip) {
+          const list = transfers ? roll.map((p) => ({ ...p, lastTransfer: transfers.get(p.parcelId) ?? null })) : roll;
+          dated += list.filter((p) => p.lastTransfer).length;
           await storeParcels(sql, choice.fileDate, list);
           parcels += list.length;
         }
@@ -150,9 +159,10 @@ export async function runDiscovery(opts: {
           county,
           zips.map((zip) => ({ zip, parcelCount: byZip.get(zip)?.length ?? 0 })),
           { sourceFile: choice.file.name, rollLabel: choice.label, fileDate: choice.fileDate },
+          failed ? PARCEL_IMPORT_VERSION - 1 : PARCEL_IMPORT_VERSION,
         );
         run.imports.push({ county, file: choice.file.name, zips, parcels });
-        log(`${name}: read ${rows} rows, kept ${parcels} residential parcels in ${zips.join(', ')}; ${prior.size} matched on the previous roll`);
+        log(`${name}: read ${rows} rows, kept ${parcels} residential parcels in ${zips.join(', ')}; ${prior.size} matched on the previous roll, ${dated} with a transfer date`);
       }
       if (wantZipIndex) {
         await storeZipIndex(sql, county, choice.file.name, choice.fileDate, homesByZip);
@@ -203,6 +213,22 @@ export async function runDiscovery(opts: {
   run.pruned = await pruneSupersededRecords(sql);
   if (run.pruned) log(`pruned ${run.pruned} superseded record(s)`);
   return run;
+}
+
+/** Transfer dates for the ZIPs. Optional: a failure is logged and the import goes on; the ZIPs are read again later. */
+async function readTransfers(
+  source: OwnershipSource | undefined,
+  county: string,
+  zips: readonly string[],
+  log: (line: string) => void,
+): Promise<{ transfers: Map<string, LastTransfer> | null; failed: boolean }> {
+  if (!source) return { transfers: null, failed: false };
+  try {
+    return { transfers: await source.transfers(county, zips), failed: false };
+  } catch (e) {
+    log(`county ${county}: transfer dates not read (${message(e)}); ownership length falls back to the assessment gap`);
+    return { transfers: null, failed: true };
+  }
 }
 
 /**

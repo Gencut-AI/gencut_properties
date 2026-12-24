@@ -81,4 +81,4 @@ jobs:
       - name: Discover against the real roll, into a throwaway database
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
-        run: node apps/worker/src/dry-run.ts 33180
+        run: node apps/worker/src/dry-run.ts 33156 33143

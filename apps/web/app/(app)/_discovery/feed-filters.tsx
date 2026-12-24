@@ -17,7 +17,7 @@ const VALUES = [250_000, 500_000, 750_000, 1_000_000, 2_000_000, 5_000_000] as c
 const SIGNALS = [
   ['absentee', 'Absentee owner'],
   ['out_of_state', 'Owner out of state'],
-  ['long_held', 'Held 2+ years'],
+  ['long_held', 'Long owned'],
   ['estate', 'Estate'],
 ] as const;
 

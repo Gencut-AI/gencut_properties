@@ -33,9 +33,9 @@ export const DISCOVERY_MAX_OPPORTUNITIES = 100;
 /**
  * Version of what the importer stores per parcel. Raising it re-imports every
  * covered ZIP on the next run. 2: previous year's roll, both sale slots,
- * owner kind, institutional exemptions excluded.
+ * owner kind, institutional exemptions excluded. 3: the county's latest transfer date.
  */
-export const PARCEL_IMPORT_VERSION = 2;
+export const PARCEL_IMPORT_VERSION = 3;
 /** A claim older than this is treated as abandoned (the worker crashed) and retried. */
 const STALE_CLAIM = '1 hour';
 /** A failed import is retried after this long. */
@@ -108,7 +108,8 @@ export async function coverageToImport(sql: Sql, countyCode: string, latestFile:
       OR (status = 'importing' AND started_at < now() - ${STALE_CLAIM}::interval)
       OR (status = 'failed' AND finished_at < now() - ${RETRY_FAILED_AFTER}::interval)
       OR (status = 'ready' AND source_file IS DISTINCT FROM ${latestFile})
-      OR (status = 'ready' AND import_version < ${PARCEL_IMPORT_VERSION})
+      -- An import finished without the county's transfer dates is retried, but not on every run.
+      OR (status = 'ready' AND import_version < ${PARCEL_IMPORT_VERSION} AND finished_at < now() - ${RETRY_FAILED_AFTER}::interval)
     )
     ORDER BY zip
   `;
@@ -204,13 +205,15 @@ export async function completeCoverage(
   countyCode: string,
   imported: { zip: string; parcelCount: number }[],
   roll: { sourceFile: string; rollLabel: string; fileDate: string },
+  /** Lower than the current version when an optional source could not be read, so the ZIP is imported again later. */
+  importVersion = PARCEL_IMPORT_VERSION,
 ): Promise<void> {
   await sql.begin(async (tx) => {
     for (const { zip, parcelCount } of imported) {
       await tx`
         UPDATE zip_coverage SET status = 'ready', finished_at = now(), error = NULL, parcel_count = ${parcelCount},
           source_file = ${roll.sourceFile}, roll_label = ${roll.rollLabel}, file_date = ${roll.fileDate}::date,
-          import_version = ${PARCEL_IMPORT_VERSION}
+          import_version = ${importVersion}
         WHERE county_code = ${countyCode} AND zip = ${zip}
       `;
       await tx`

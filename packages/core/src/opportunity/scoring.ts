@@ -307,7 +307,7 @@ function addTenure(
 
 /** Share of the scoring inputs that were present (0–1), rounded to 2 decimals. */
 function completeness(p: ParcelFacts): number {
-  const inputs = [p.justValue, p.assessedValue, p.ownerMailingAddress.trim() || undefined, p.priorAssessment];
+  const inputs = [p.justValue, p.assessedValue, p.ownerMailingAddress.trim() || undefined, p.lastTransfer ?? p.priorAssessment];
   const present = inputs.filter((v) => v !== undefined).length;
   return Math.round((present / inputs.length) * 100) / 100;
 }

@@ -94,6 +94,7 @@ describe('seller opportunity scoring v3', () => {
     assert.deepEqual(tenure(at(2016, 11, 400_000)), [['owned_5_years', 15]], 'a month short of ten years');
     assert.deepEqual(tenure(at(2022, 6, 2_400_000)), [], 'the cross-check case: bought in 2022, whatever the gap says');
     const sold = at(2025, 12, 900_000).reasons.find((r) => r.code === 'recent_purchase');
+    assert.equal(eligible({ ...ownerOccupied, lastTransfer: { year: 2004, month: 3, price: 1 } }).confidence, 1, 'a transfer date fills the ownership input');
     assert.equal(sold?.points, -30, 'a sale too new for the roll counts against the home');
   });
 

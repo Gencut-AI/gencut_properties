@@ -10,6 +10,7 @@
  * Only residential parcels are kept, and only the columns GenCut uses. Owners
  * whose records are confidential (blank owner name) are dropped at import.
  */
+import type { LastTransfer } from './mdc-parcels.ts';
 import { type OwnerKind, type ParcelFacts, type PropertyUse, type RecentSale, ownerKindOf } from '../opportunity/scoring.ts';
 
 export const FL_DOR_NAL_SOURCE_KEY = 'fl-dor-nal';
@@ -141,6 +142,8 @@ export interface StoredParcel {
   readonly sales: readonly StoredSale[];
   /** Same parcel on the previous final roll, when it was read. */
   readonly prior: PriorRoll | null;
+  /** Latest recorded transfer from the county's parcel data, when read (import version 3). */
+  readonly lastTransfer?: LastTransfer | null;
   readonly ownerKind: OwnerKind;
   readonly units: number | null;
   readonly yearBuilt: number | null;
@@ -345,6 +348,7 @@ export function parcelFacts(stored: StoredParcel): ParcelFacts {
     ...(p.units ? { units: p.units } : {}),
     ...(p.yearBuilt ? { yearBuilt: p.yearBuilt } : {}),
     ...(p.livingArea ? { livingArea: p.livingArea } : {}),
+    ...(p.lastTransfer ? { lastTransfer: p.lastTransfer } : {}),
     ...(p.prior
       ? {
           priorAssessment: {

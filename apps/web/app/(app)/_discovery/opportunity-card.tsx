@@ -7,6 +7,8 @@ import { TriageButtons } from './triage-buttons.tsx';
 const SHORT_REASON: Record<string, string> = {
   absentee_owner: 'Absentee owner',
   out_of_state_owner: 'Owner out of state',
+  owned_10_years: 'Owned 10+ years',
+  owned_5_years: 'Owned 5+ years',
   long_held_strong: 'Long held',
   long_held: 'Held 2+ years',
   assessment_gap: 'Assessed below market',

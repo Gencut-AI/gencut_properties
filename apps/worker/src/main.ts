@@ -9,6 +9,7 @@
 import { createDb } from '@gencut/services';
 import { runDiscovery, hasErrors } from './discovery-job.ts';
 import { DorRollSource } from './dor.ts';
+import { MdcOwnershipSource } from './ownership.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -19,7 +20,7 @@ if (!url) {
 const sql = createDb(url, { max: 2 });
 const log = (line: string) => console.log(`[discovery] ${line}`);
 try {
-  const run = await runDiscovery({ sql, source: new DorRollSource(), asOf: new Date(), log });
+  const run = await runDiscovery({ sql, source: new DorRollSource(), ownership: new MdcOwnershipSource(), asOf: new Date(), log });
   log(
     `done: ${run.imports.length} county import(s), ${run.scored.length} workspace(s) scored, ${run.pruned} record(s) pruned`,
   );

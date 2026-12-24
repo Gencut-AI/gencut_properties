@@ -1,4 +1,4 @@
-import { isQualifiedSale, ownerKindOf } from '@gencut/core';
+import { MDC_PARCELS_NAME, MIN_SALE_PRICE, isQualifiedSale, monthLabel, ownerKindOf } from '@gencut/core';
 import { getOpportunity, isServiceError, listCampaigns, listOutcomes, matchesForSeller } from '@gencut/services';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -144,6 +144,12 @@ export default async function OpportunityPage({
               Market {formatMoney(p.prior.justValue)}, assessed {formatMoney(p.prior.assessedValue)}
             </Fact>
           )}
+          {p.lastTransfer && (
+            <Fact label="Last recorded transfer">
+              {monthLabel(p.lastTransfer.year, p.lastTransfer.month)}
+              {(p.lastTransfer.price ?? 0) >= MIN_SALE_PRICE ? `, ${formatMoney(p.lastTransfer.price)}` : ', no sale price'}
+            </Fact>
+          )}
           <Fact label="Sales on the roll">{saleText}</Fact>
           {p.yearBuilt && <Fact label="Year built">{p.yearBuilt}</Fact>}
           {p.livingArea && <Fact label="Living area">{p.livingArea.toLocaleString('en-US')} sq ft</Fact>}
@@ -236,7 +242,7 @@ export default async function OpportunityPage({
           {o.source.name}
           {o.source.rollLabel ? `, ${o.source.rollLabel}` : ''}, file dated {formatDay(o.source.fileDate)}
           {p.assessmentYear ? ` (assessment year ${p.assessmentYear})` : ''}.
-          {p.prior ? ` Last year's values and sales come from the department's ${p.prior.year} final roll.` : ''} Public record
+          {p.prior ? ` Last year's values and sales come from the department's ${p.prior.year} final roll.` : ''} {p.lastTransfer ? ` The last transfer comes from the ${MDC_PARCELS_NAME}.` : ''} Public record
           under Florida Statutes chapter 119.
         </p>
         <p className="mt-3 text-ink-soft">

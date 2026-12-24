@@ -235,4 +235,31 @@ describe('discovery job', () => {
     assert.deepEqual(again.transactions, [], 'the same roll file is read once');
     assert.equal(source.reads, 1);
   });
+
+  it('stores transfer dates with the import, and reads them again later when the county layer was down', async () => {
+    const u = user();
+    const { workspaceId } = await ensureWorkspace(sql, u);
+    await saveBusinessProfile(sql, u, workspaceId, profile(['33777']));
+    const source = fakeSource([row('T1', '33777', true), row('T2', '33777', true)], { file: 'Dade 23 Final NAL 2026.zip' });
+    let down = true;
+    const ownership = {
+      async transfers() {
+        if (down) throw new Error('timeout');
+        return new Map([['T1', { year: 2004, month: 3, price: 400000 }]]);
+      },
+    };
+    const first = await runDiscovery({ sql, source, ownership, asOf: ASOF });
+    assert.equal(hasErrors(first), false, 'an optional source does not fail the import');
+    assert.equal((await listOpportunities(sql, u, workspaceId)).length, 2);
+
+    down = false;
+    const again = await runDiscovery({ sql, source, ownership, asOf: ASOF });
+    assert.ok(!again.imports.some((i) => i.zips.includes('33777')), 'not on every run');
+    await sql`UPDATE zip_coverage SET finished_at = now() - interval '7 hours' WHERE zip = '33777'`;
+    await runDiscovery({ sql, source, ownership, asOf: ASOF });
+    const opps = await listOpportunities(sql, u, workspaceId);
+    assert.deepEqual(opps.map((o) => o.parcelId), ['T1', 'T2'], 'the dated ten-year owner ranks first');
+    assert.ok(opps[0]?.reasons.some((r) => r.code === 'owned_10_years'));
+    assert.equal((await sql`SELECT import_version FROM zip_coverage WHERE zip = '33777'`)[0]?.import_version, 3);
+  });
 });

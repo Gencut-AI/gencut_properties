@@ -4,7 +4,7 @@ GenCut's score **ranks** the signals it finds in public property records. It is 
 probability that an owner will sell, and its weights have **not** been checked against real
 outcomes. Treat a high score as a parcel worth researching, not a qualified seller.
 
-Current rule: `seller-v3` (`packages/core/src/opportunity/scoring.ts`).
+Current rule: `seller-v5` (`packages/core/src/opportunity/scoring.ts`).
 
 ## Signals
 
@@ -13,9 +13,11 @@ Current rule: `seller-v3` (`packages/core/src/opportunity/scoring.ts`).
 | In focus | +20 | Situs ZIP and property type match the profile | Anything about the owner |
 | Absentee owner | +25 | Tax mail goes to another street address **and** no homestead exemption | Whether the owner rents it out, uses it seasonally or just gets mail elsewhere |
 | Owner out of state | +10 | Absentee, with a mailing state other than Florida | The owner's residence |
-| Long held | +30 | Assessed value is far below market value on the current **and** the previous roll | Exact tenure. The two-roll gap shows only that no sale reset the assessment for at least two years |
-| Held 2+ years | +15 | A moderate gap on both rolls | Same as above |
-| Assessed below market | +10 | A deep gap on the current roll, with no previous roll available (the case until GenCut has stored a second year) | Tenure. One sharp revaluation produces the same gap; this reason says so |
+| Owned 10+ years | +30 | The county's latest recorded transfer date (D-040). More years earn nothing extra | Whether a transfer without a sale price was a family or trust change; the text then says "held at least" |
+| Owned 5+ years | +15 | Same | Same |
+| Long held (no transfer date) | +30 | Assessed value is far below market value on the current **and** the previous roll | Exact tenure. The two-roll gap shows only that no sale reset the assessment for at least two years |
+| Held 2+ years (no transfer date) | +15 | A moderate gap on both rolls | Same as above |
+| Assessed below market (no transfer date) | +10 | A deep gap on the current roll, with no previous roll available (the case until GenCut has stored a second year) | Tenure. One sharp revaluation produces the same gap; this reason says so |
 | Estate | +15 | Owner of record is named as an estate | Probate status, family circumstances |
 | Recently sold | −30 | A sale on either roll in the last three years (qualified, or $10,000+) | Older sales: the rolls carry only the last two years of sales each |
 | In / outside price range | +10 / −15 | Market value against the profile's range | Listing price |
@@ -35,7 +37,8 @@ beyond being in focus. A workspace keeps its best **100**. Ties go to the wider 
 
 ## Known limitations
 
-1. **No purchase date.** Florida's roll records only the last two years of sales. The
+1. **No purchase date on the state roll.** Since `seller-v5`, Miami-Dade dates come from the county's
+   parcel data; other counties still have only the method below. Florida's roll records only the last two years of sales. The
    assessment-gap method was wrong for 1 of 10 parcels in the
    [14 Oct 2026 cross-check](validation/2026-10-14-property-appraiser-crosscheck.md). Version 3
    requires the gap on two rolls. DOR publishes only the current year, so the second roll is

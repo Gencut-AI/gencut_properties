@@ -421,3 +421,25 @@ can give exact purchase dates.
 - **Chat entry** (`ask-gencut.tsx`): the assistant lives in WhatsApp; the web has no chat backend, so the entry is a link, never an input. A centered prompt bar on desktop and a small ribbon above the tab bar on phones. A linked agent opens the GenCut WhatsApp chat; everyone else goes to Profile's WhatsApp section. A web chat is a later milestone and must use the same services as the WhatsApp assistant.
 - `--color-paper` is now white (the mockups' background). Light only: no dark theme tokens yet.
 - The tab marker and header underline motion from D-038 are replaced by a color transition on the pill (`nav-pill`); still inside the reduced-motion rule.
+
+## D-040 · 2026-12-24 · Ownership length from the county's transfer dates (`seller-v5`)
+
+**Why:** a review of the live leads found that the strongest seller signal never fired. "Long held" (+30) needs two
+yearly rolls; the state publishes one, and 0 of 42,656 stored homes had a second. Every seller lead therefore scored
+55, 60 or 65, and which 100 of 602 qualifying homes an agent saw was mostly decided by a tie-break.
+
+**Decision:**
+- Read the latest recorded transfer (folio, date, price; never owner names) from Miami-Dade's free weekly parcel layer
+  when a ZIP is imported. Measured 24 Dec 2026: 41,844 of 42,354 homes in three ZIP codes (99%) have a date. The layer was
+  rejected on 5 Nov as a source of *fresh sales*; its lag does not matter for ownership length.
+- A date replaces the assessment gap: 10+ years +30, 5+ years +15. A transfer without a sale price counts as a minimum,
+  and only from five years. A sale newer than the roll counts against the home (-30). The gap remains the fallback.
+- **No extra points beyond ten years.** Very long ownership goes with an owner's age, which must not steer ranking.
+- The layer is optional: if it cannot be read, the import finishes and the ZIP is read again after six hours.
+- `PARCEL_IMPORT_VERSION` 3 re-imports covered ZIPs and `seller-v5` re-scores every workspace on the next run.
+
+**Not shown:** that these homes sell more often. The weights are still a heuristic. The state supplies past rolls on
+request; scoring an old roll and checking which homes then sold is the test to run next.
+
+**Revisit if:** that back-test disagrees with the weights, counsel objects to ownership length as a signal, or the county
+changes the layer or its terms.

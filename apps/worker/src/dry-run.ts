@@ -12,6 +12,7 @@ import { createDb, ensureWorkspace, listBuyers, listOpportunities, saveBusinessP
 import { migrateUp } from '../../../packages/db/src/migrate.ts';
 import { hasErrors, runDiscovery } from './discovery-job.ts';
 import { DorRollSource } from './dor.ts';
+import { MdcOwnershipSource } from './ownership.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -37,7 +38,7 @@ try {
   const started = Date.now();
   // GitHub keeps only 10 annotations per step, so progress lines stay in the job log and the
   // annotations carry the summaries below. All of them are counts and codes, never names or addresses.
-  const run = await runDiscovery({ sql, source: new DorRollSource(), asOf: new Date(), log: (l) => console.log(l) });
+  const run = await runDiscovery({ sql, source: new DorRollSource(), ownership: new MdcOwnershipSource(), asOf: new Date(), log: (l) => console.log(l) });
   notice('run', `${((Date.now() - started) / 1000).toFixed(0)}s; imports=${JSON.stringify(run.imports)} transactions=${JSON.stringify(run.transactions)} scored=${JSON.stringify(run.scored.map((s) => ({ kept: s.kept, error: s.error })))} buyers=${JSON.stringify(run.buyers.map((b) => ({ kept: b.kept, error: b.error })))}`);
 
   const [d] = await sql<{ parcels_considered: number; parcels_qualified: number; opportunity_count: number }[]>`

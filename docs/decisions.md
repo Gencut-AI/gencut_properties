@@ -443,3 +443,35 @@ request; scoring an old roll and checking which homes then sold is the test to r
 
 **Revisit if:** that back-test disagrees with the weights, counsel objects to ownership length as a signal, or the county
 changes the layer or its terms.
+
+## D-041 · 2026-12-24 · Faster loading: awake server, instant frame, static landing page
+
+**Why:** Paul asked for the web app to load much faster. Netlify's request log for 24 Dec showed most pages take 0.05 to
+0.7 s on a running server, but 6.0 to 6.7 s for the first page after a quiet spell, and about 3 s for tabs loaded
+together right after it. The host stops an idle server; the public landing page needed that server too, and even checked
+the database. No screen showed anything until its last query finished.
+
+**Decision:**
+- **Landing page is static** (served from the CDN). `proxy.ts` now sends signed-in agents to `/home`, finishes sign-ins that
+  land on the site address, and asks signed-out visitors to sign in (`lib/entry-redirect.ts`). These redirects only save a
+  wait: every page still verifies the session itself with `requireSession`.
+- **The app frame waits for nothing.** The layout shows no data of its own except the workspace name and chat link, which
+  stream in. `(app)/loading.tsx` shows plain shapes, never placeholder figures, while a screen is prepared.
+- **Keep-warm** (`functions-src/keep-warm.mts`, scheduled in `netlify.toml`): two calls to `/api/warm` every five minutes,
+  7 am to midnight Miami time, published site only. About 18,000 function calls a month. It cannot cover a sudden crowd or
+  the first page straight after a deploy.
+- **Smaller server bundle:** 63 MB to 25 MB, by leaving out Next's image optimizer. Adding `next/image` with optimization
+  means removing `outputFileTracingExcludes`.
+- **Fewer waits on the database:** `ensureWorkspace` is one read for a known user (it was a five-step write transaction on
+  every request); the dashboard's independent reads run together; membership checks run beside the read they guard, and a
+  failed check still rejects before anything is returned.
+- **Tabs are kept for 30 seconds** in the browser (`staleTimes.dynamic`). A server action that changes data must call
+  `revalidatePath`, which clears that copy. Changes made elsewhere (WhatsApp, the worker) can show up to 30 s late.
+- The Instagram check on the Leads tab runs after the page is sent; it could hold the page for 6 s. New comments show the
+  next time the tab loads.
+
+**Measured** locally on a production build with 10 ms added each way to the database: Home 0.69 s to 0.41 s, Sellers 0.46 s to
+0.29 s, Campaigns 0.26 s to 0.13 s; response to a tab tap 0.3 to 0.76 s down to about 0.1 s or less.
+
+**Revisit if:** the request log still shows multi-second first pages (then consider a host with an always-on server), or
+keep-warm uses a noticeable share of the Netlify plan.

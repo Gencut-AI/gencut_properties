@@ -19,7 +19,7 @@ Architecture decisions: `docs/decisions.md`.
 | --- | --- |
 | `packages/core` | Domain services shared by every interface: state machines, permissions, compliance gate, scoring, audit events. No I/O, no npm dependencies. |
 | `packages/db` | Postgres schema as SQL migrations (`migrations/NNNN_name.{up,down}.sql`), the `psql`-based runner, schema tests. |
-| `apps/web` | Next.js 16 PWA: pages, API routes (`/api/health`, the WhatsApp webhook `/api/whatsapp/webhook`). Background functions live in `apps/web/functions-src/` and are bundled at build time (never edit `netlify/functions/*.mjs`). Deployed to Netlify project `gencutv1` (`apps/web/netlify.toml`). |
+| `apps/web` | Next.js 16 PWA: pages, API routes (`/api/health`, `/api/warm`, the WhatsApp webhook `/api/whatsapp/webhook`). Background functions live in `apps/web/functions-src/` and are bundled at build time (never edit `netlify/functions/*.mjs`). Deployed to Netlify project `gencutv1` (`apps/web/netlify.toml`). |
 | `apps/worker` | Background jobs. Now: discovery (FL DOR roll import, Miami-Dade transfer dates, scoring, `.github/workflows/discovery.yml`) and the Florida company register import for buyer companies (`.github/workflows/registry.yml`). Later: agent runs, rendering, approved outreach execution. |
 | `scripts/` | Repository lint and local tooling. |
 | `docs/` | Architecture, product, agents, data model, decisions, development. |
@@ -68,6 +68,12 @@ TypeScript runs directly on Node ≥ 22.18 (type stripping). Therefore:
 7. **Secrets** only in platform secret stores; `.env.example` holds names, never values.
 8. **Agents never modify production code, prompts, permissions or policies.** Improvements
    go through the experiment registry and human approval.
+
+## Keeping pages fast (D-041)
+
+- Every signed-in page calls `requireSession` itself. The layout and `proxy.ts` are not the security check.
+- A server action that changes data calls `revalidatePath`, or the browser can show its copy for up to 30 seconds.
+- Send independent database reads together with `Promise.all`; never await them one by one.
 
 ## Changing a campaign prompt
 

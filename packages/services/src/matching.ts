@@ -34,12 +34,13 @@ const homeOf = (p: StoredParcel) => ({ zip: p.situs.zip, useCode: p.useCode, mar
 
 /** Investor buyers whose past purchases fit this seller opportunity, best first. */
 export async function matchesForSeller(db: Db, ctx: RequestContext, workspaceId: string, sellerId: string, limit = MATCHES_SHOWN): Promise<BuyerMatch[]> {
-  await requireMembershipFor(db, ctx, workspaceId);
   if (!z.uuid().safeParse(sellerId).success) throw new ServiceError('not_found', 'That opportunity does not exist.');
-  const [seller] = await db<{ payload: StoredParcel }[]>`
+  const read = db<{ payload: StoredParcel }[]>`
     SELECT r.payload FROM opportunities o JOIN source_records r ON r.id = o.source_record_id
     WHERE o.workspace_id = ${workspaceId} AND o.id = ${sellerId} AND o.type = 'potential_seller'
   `;
+  // Sent together; a failed membership check rejects before anything is returned.
+  const [, [seller]] = await Promise.all([requireMembershipFor(db, ctx, workspaceId), read]);
   if (!seller) throw new ServiceError('not_found', 'That opportunity does not exist.');
   const home = homeOf(seller.payload);
   const buyers = await db<{ id: string; evidence: { profile: BuyerProfile; rollFileDate: string } }[]>`
@@ -58,11 +59,12 @@ export async function matchesForSeller(db: Db, ctx: RequestContext, workspaceId:
 
 /** The workspace's seller opportunities that fit this buyer's past purchases, best first. */
 export async function matchesForBuyer(db: Db, ctx: RequestContext, workspaceId: string, buyerId: string, limit = MATCHES_SHOWN): Promise<SellerMatch[]> {
-  await requireMembershipFor(db, ctx, workspaceId);
   if (!z.uuid().safeParse(buyerId).success) throw new ServiceError('not_found', 'That buyer does not exist.');
-  const [buyer] = await db<{ evidence: { profile: BuyerProfile; rollFileDate: string } }[]>`
+  const read = db<{ evidence: { profile: BuyerProfile; rollFileDate: string } }[]>`
     SELECT evidence FROM opportunities WHERE workspace_id = ${workspaceId} AND id = ${buyerId} AND type = 'investor_buyer'
   `;
+  // Sent together; a failed membership check rejects before anything is returned.
+  const [, [buyer]] = await Promise.all([requireMembershipFor(db, ctx, workspaceId), read]);
   if (!buyer) throw new ServiceError('not_found', 'That buyer does not exist.');
   const zips = buyer.evidence.profile.zips.map((z) => z.zip);
   const sellers = await db<{ id: string; payload: StoredParcel }[]>`

@@ -20,6 +20,9 @@ export interface WorkspaceMembership {
  * granted and every contact channel off. Safe to call on every request.
  */
 export async function ensureWorkspace(sql: Sql, ctx: RequestContext): Promise<WorkspaceMembership & { created: boolean }> {
+  // Every signed-in request passes here, so the usual case is one read, not a five-step write transaction.
+  const known = await membershipsFor(sql, ctx.userId, ctx.email);
+  if (known[0]) return { ...known[0], created: false };
   return (await sql.begin(async (tx) => {
     // Serialize concurrent first requests for the same user.
     await tx`SELECT pg_advisory_xact_lock(hashtext(${ctx.userId}))`;
@@ -52,11 +55,12 @@ export async function ensureWorkspace(sql: Sql, ctx: RequestContext): Promise<Wo
   })) as WorkspaceMembership & { created: boolean };
 }
 
-async function membershipsFor(db: Db, userId: string): Promise<WorkspaceMembership[]> {
+/** The user's workspaces, oldest first. With `email`, only if the stored address still matches it. */
+async function membershipsFor(db: Db, userId: string, email?: string): Promise<WorkspaceMembership[]> {
   const rows = await db<{ workspace_id: string; name: string; role: MembershipRole }[]>`
     SELECT m.workspace_id, w.name, m.role
-    FROM memberships m JOIN workspaces w ON w.id = m.workspace_id
-    WHERE m.user_id = ${userId}
+    FROM memberships m JOIN workspaces w ON w.id = m.workspace_id JOIN users u ON u.id = m.user_id
+    WHERE m.user_id = ${userId} ${email === undefined ? db`` : db`AND u.email = ${email}`}
     ORDER BY m.created_at, m.workspace_id
   `;
   return rows.map((r) => ({ workspaceId: r.workspace_id, workspaceName: r.name, role: r.role }));
@@ -168,8 +172,11 @@ function toProfile(r: ProfileRow): BusinessProfile {
 }
 
 export async function getBusinessProfile(db: Db, ctx: RequestContext, workspaceId: string): Promise<BusinessProfile | null> {
-  await requireMembership(db, ctx.userId, workspaceId);
-  const [row] = await db<ProfileRow[]>`SELECT * FROM business_profiles WHERE workspace_id = ${workspaceId}`;
+  // Read together to save a round trip; a failed membership check rejects before anything is returned.
+  const [, [row]] = await Promise.all([
+    requireMembership(db, ctx.userId, workspaceId),
+    db<ProfileRow[]>`SELECT * FROM business_profiles WHERE workspace_id = ${workspaceId}`,
+  ]);
   return row ? toProfile(row) : null;
 }
 

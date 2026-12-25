@@ -24,6 +24,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { draftingEnabled } from '../../../lib/background.ts';
 import { db } from '../../../lib/db.ts';
 import { formatCount } from '../../../lib/discovery-copy.ts';
@@ -123,10 +124,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Promis
   const ws = workspace.workspaceId;
   const profile = await getBusinessProfile(db(), ctx, ws);
   if (!profile) redirect('/onboarding');
-  // Instagram pilot: check for new keyword comments when the tab opens, at most every two minutes, never holding the page long.
+  // Instagram pilot: opening the tab checks for new keyword comments, at most every two minutes. The check runs
+  // after the page is sent, so it never holds the page; what it finds shows the next time the tab loads.
   const ig = instagramConfig();
   if (ig && ig.workspaceId === ws && (await instagramCheckDue(db(), ws))) {
-    await Promise.race([syncInstagramComments(db(), ig, instagramClient(ig)).catch(() => null), new Promise((r) => setTimeout(r, 6000))]);
+    after(() => syncInstagramComments(db(), ig, instagramClient(ig)).catch(() => null));
   }
   const [sellers, buyers, discovery, buyerStatus, overview, leadPage, inbound, insta] = await Promise.all([
     listOpportunities(db(), ctx, ws, { limit: 60 }),

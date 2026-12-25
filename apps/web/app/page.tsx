@@ -1,12 +1,8 @@
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { probeDatabase } from '../lib/db-probe.ts';
-import { getHealth } from '../lib/health.ts';
-import { healthEnv } from '../lib/runtime-env.ts';
-import { AUTH_CALLBACK_PARAMS } from '../lib/site-url.ts';
-import { currentUser } from '../lib/session.ts';
 
-export const dynamic = 'force-dynamic';
+// Built once and served from the CDN: a first visit never waits for the server or the database. proxy.ts sends
+// signed-in agents to /home and finishes sign-ins that land here (D-041).
+export const dynamic = 'force-static';
 
 const steps = [
   { title: 'Find', body: 'Homeowners likely to sell and companies that keep buying in your area, from public records, with the reasons spelled out.' },
@@ -14,21 +10,7 @@ const steps = [
   { title: 'Approve', body: 'Nothing goes out until you say so. Every message is checked against Florida and federal rules first.' },
 ] as const;
 
-export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  // If Supabase falls back to the Site URL, finish the sign-in instead of
-  // showing the landing page.
-  const params = await searchParams;
-  if (typeof params.code === 'string' || typeof params.token_hash === 'string' || typeof params.error_code === 'string') {
-    const forward = new URLSearchParams({ next: '/home' });
-    for (const key of AUTH_CALLBACK_PARAMS) {
-      const v = params[key];
-      if (typeof v === 'string') forward.set(key, v);
-    }
-    redirect(`/auth/confirm?${forward.toString()}`);
-  }
-  if (await currentUser()) redirect('/home');
-  const health = await getHealth(healthEnv(), probeDatabase);
-
+export default function Home() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 pb-10 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-10">
       <header className="flex items-center justify-between py-4">
@@ -69,8 +51,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
             Privacy
           </Link>
           <span className="ml-3 text-xs">
-            Version {health.version}
-            {health.commit ? ` (${health.commit})` : ''}
+            Version {process.env.GENCUT_VERSION}
+            {process.env.GENCUT_COMMIT ? ` (${process.env.GENCUT_COMMIT.slice(0, 12)})` : ''}
           </span>
         </p>
       </footer>

@@ -20,3 +20,8 @@
 # the TypeScript workspace packages the functions import.
 [functions]
   directory = "apps/web/netlify/functions"
+
+# Keeps the app awake during the Miami day (7 am to midnight; UTC here, so an hour is added for summer time), so the
+# first page does not wait 6 to 7 seconds for a stopped server (D-041).
+[functions."keep-warm"]
+  schedule = "*/5 0-4,11-23 * * *"

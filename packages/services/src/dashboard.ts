@@ -94,7 +94,8 @@ export async function getAgentDashboard(db: Db, ctx: RequestContext, workspaceId
   const zips = (profile?.zips ?? []).filter((z) => /^\d{5}$/.test(z));
   const county = profile ? marketCountyCode(profile.market) : '';
 
-  const [c] = await db<(DashboardCounts & { whatsapp_linked: boolean; has_lead_page: boolean; has_phone: boolean })[]>`
+  // Independent reads, sent together: the page waits for the slowest one, not for their sum.
+  const countsRead = db<(DashboardCounts & { whatsapp_linked: boolean; has_lead_page: boolean; has_phone: boolean })[]>`
     SELECT
       (SELECT count(*)::int FROM opportunities WHERE workspace_id = ${workspaceId} AND type = 'potential_seller' AND status = ANY(${ACTIVE}::text[])) AS "sellerLeads",
       (SELECT count(*)::int FROM opportunities WHERE workspace_id = ${workspaceId} AND type = 'investor_buyer' AND status = ANY(${ACTIVE}::text[])) AS "buyers",
@@ -110,6 +111,18 @@ export async function getAgentDashboard(db: Db, ctx: RequestContext, workspaceId
       EXISTS (SELECT 1 FROM lead_pages WHERE workspace_id = ${workspaceId} AND active) AS has_lead_page,
       EXISTS (SELECT 1 FROM business_profiles WHERE workspace_id = ${workspaceId} AND phone IS NOT NULL) AS has_phone
   `;
+  const topSellerRead = db<{ id: string; score: number; address: string | null }[]>`
+    SELECT o.id, o.score, s.payload->'situs'->>'address' AS address
+    FROM opportunities o LEFT JOIN source_records s ON s.id = o.source_record_id
+    WHERE o.workspace_id = ${workspaceId} AND o.type = 'potential_seller' AND o.status = 'new'
+    ORDER BY o.score DESC, o.updated_at DESC LIMIT 1
+  `;
+  const topBuyerRead = db<{ id: string; score: number; name: string | null }[]>`
+    SELECT id, score, evidence->'profile'->>'name' AS name FROM opportunities
+    WHERE workspace_id = ${workspaceId} AND type = 'investor_buyer' AND status = 'new' AND reasons @> ${db.json([{ code: 'active' }] as never)}
+    ORDER BY score DESC, updated_at DESC LIMIT 1
+  `;
+  const [[c], [topSeller], [topBuyer], market] = await Promise.all([countsRead, topSellerRead, topBuyerRead, marketFor(db, county, zips)]);
   const counts: DashboardCounts = {
     sellerLeads: c?.sellerLeads ?? 0,
     buyers: c?.buyers ?? 0,
@@ -126,17 +139,6 @@ export async function getAgentDashboard(db: Db, ctx: RequestContext, workspaceId
   const [review] = counts.campaignsInReview === 1
     ? await db<{ id: string }[]>`SELECT id FROM campaigns WHERE workspace_id = ${workspaceId} AND status = 'review' LIMIT 1`
     : [];
-  const [topSeller] = await db<{ id: string; score: number; address: string | null }[]>`
-    SELECT o.id, o.score, s.payload->'situs'->>'address' AS address
-    FROM opportunities o LEFT JOIN source_records s ON s.id = o.source_record_id
-    WHERE o.workspace_id = ${workspaceId} AND o.type = 'potential_seller' AND o.status = 'new'
-    ORDER BY o.score DESC, o.updated_at DESC LIMIT 1
-  `;
-  const [topBuyer] = await db<{ id: string; score: number; name: string | null }[]>`
-    SELECT id, score, evidence->'profile'->>'name' AS name FROM opportunities
-    WHERE workspace_id = ${workspaceId} AND type = 'investor_buyer' AND status = 'new' AND reasons @> ${db.json([{ code: 'active' }] as never)}
-    ORDER BY score DESC, updated_at DESC LIMIT 1
-  `;
   const actions: DashboardAction[] = [];
   if (counts.campaignsInReview > 0) actions.push({ kind: 'review_letters', count: counts.campaignsInReview, href: review ? `/campaigns/${review.id}` : '/campaigns' });
   if (counts.newSocialLeads > 0) actions.push({ kind: 'social_leads', count: counts.newSocialLeads, href: '/leads#social' });
@@ -148,7 +150,6 @@ export async function getAgentDashboard(db: Db, ctx: RequestContext, workspaceId
   if (!c?.has_lead_page) actions.push({ kind: 'lead_page', href: '/leads#social' });
   if (!c?.whatsapp_linked) actions.push({ kind: 'link_whatsapp', href: '/profile' });
 
-  const market = await marketFor(db, county, zips);
   return {
     zips,
     rollDate: market.rollDate,
@@ -172,8 +173,8 @@ async function marketFor(db: Db, county: string, zips: readonly string[]) {
   const from = monthOf(newest - MARKET_MONTHS + 1);
   const yearFrom = monthOf(newest - 11);
 
-  const byMonth = zips.length
-    ? await db<{ month: string; purchases: number; companies: number }[]>`
+  const byMonthRead = zips.length
+    ? db<{ month: string; purchases: number; companies: number }[]>`
         SELECT to_char(make_date(sale_year, sale_month, 1), 'YYYY-MM') AS month, count(*)::int AS purchases, count(DISTINCT owner_key)::int AS companies
         FROM property_transactions
         WHERE county_code = ${county} AND situs_zip = ANY(${zips}::text[]) AND sale_month IS NOT NULL
@@ -181,23 +182,15 @@ async function marketFor(db: Db, county: string, zips: readonly string[]) {
         GROUP BY 1
       `
     : [];
-  const roll = span.roll_date ? monthIndex(span.roll_date.slice(0, 7)) : null;
-  const months: DashboardMonth[] = [];
-  for (let i = newest - MARKET_MONTHS + 1; i <= newest; i++) {
-    const m = monthOf(i);
-    const r = byMonth.find((x) => x.month === m);
-    months.push({ month: m, purchases: r?.purchases ?? 0, companies: r?.companies ?? 0, filling: roll !== null && i > roll - MARKET_LAG_MONTHS - 1 });
-  }
-
-  const [year] = zips.length
-    ? await db<{ purchases: number; companies: number; median: number | null }[]>`
+  const yearRead = zips.length
+    ? db<{ purchases: number; companies: number; median: number | null }[]>`
         SELECT count(*)::int AS purchases, count(DISTINCT owner_key)::int AS companies,
                (percentile_cont(0.5) WITHIN GROUP (ORDER BY price) FILTER (WHERE qualification_code <> '05'))::int AS median
         FROM property_transactions
         WHERE county_code = ${county} AND situs_zip = ANY(${zips}::text[]) AND make_date(sale_year, coalesce(sale_month, 1), 1) >= ${`${yearFrom}-01`}::date
       `
     : [];
-  const zipRows = await db<{ zip: string; purchases: number; companies: number; median: number | null }[]>`
+  const zipRowsRead = db<{ zip: string; purchases: number; companies: number; median: number | null }[]>`
     WITH last_year AS (
       SELECT situs_zip, owner_key, price, qualification_code FROM property_transactions
       WHERE county_code = ${county} AND make_date(sale_year, coalesce(sale_month, 1), 1) >= ${`${yearFrom}-01`}::date
@@ -210,6 +203,16 @@ async function marketFor(db: Db, county: string, zips: readonly string[]) {
     UNION
     SELECT * FROM ranked WHERE zip = ANY(${zips}::text[])
   `;
+  const [byMonth, [year], zipRows] = await Promise.all([byMonthRead, yearRead, zipRowsRead]);
+
+  const roll = span.roll_date ? monthIndex(span.roll_date.slice(0, 7)) : null;
+  const months: DashboardMonth[] = [];
+  for (let i = newest - MARKET_MONTHS + 1; i <= newest; i++) {
+    const m = monthOf(i);
+    const r = byMonth.find((x) => x.month === m);
+    months.push({ month: m, purchases: r?.purchases ?? 0, companies: r?.companies ?? 0, filling: roll !== null && i > roll - MARKET_LAG_MONTHS - 1 });
+  }
+
   const listed = zipRows
     .map((r) => ({ zip: r.zip, purchases: r.purchases, companies: r.companies, medianPrice: r.median, yours: zips.includes(r.zip) }))
     .sort((a, b) => b.purchases - a.purchases || a.zip.localeCompare(b.zip));

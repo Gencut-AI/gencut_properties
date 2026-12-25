@@ -39,4 +39,35 @@ describe('Netlify function bundles', () => {
       if (saved.db !== undefined) process.env.DATABASE_URL = saved.db;
     }
   });
+
+  it('keep-warm calls the warm-up address twice at once, and names a missing site address', async () => {
+    const saved = { ctx: process.env.CONTEXT, url: process.env.URL, fetch: globalThis.fetch };
+    const dir = mkdtempSync(join(tmpdir(), 'gencut-warm-'));
+    const load = async (name: string) => {
+      await bundleFunctions(join(dir, name));
+      return (await import(pathToFileURL(join(dir, name, 'keep-warm.mjs')).href)) as { default: () => Promise<void> };
+    };
+    try {
+      process.env.CONTEXT = 'production';
+      process.env.URL = 'https://example.test';
+      const set = await load('set');
+      const calls: string[] = [];
+      globalThis.fetch = async (u) => {
+        calls.push(String(u));
+        if (calls.length === 1) throw new Error('offline');
+        return new Response(null, { status: 204 });
+      };
+      await set.default();
+      assert.deepEqual(calls, ['https://example.test/api/warm', 'https://example.test/api/warm']);
+
+      delete process.env.URL;
+      const unset = await load('unset');
+      await assert.rejects(() => unset.default(), /no site address/);
+    } finally {
+      globalThis.fetch = saved.fetch;
+      if (saved.ctx === undefined) delete process.env.CONTEXT; else process.env.CONTEXT = saved.ctx;
+      if (saved.url === undefined) delete process.env.URL; else process.env.URL = saved.url;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

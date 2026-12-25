@@ -1,6 +1,7 @@
 'use server';
 
 import { MARKETS, type MarketKey, type ZipHomes, homesInZips, isServiceError, saveBusinessProfile } from '@gencut/services';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db } from '../../../lib/db.ts';
 import { requestDiscoveryRun } from '../../../lib/discovery-trigger.ts';
@@ -71,6 +72,7 @@ export async function saveProfileAction(_prev: ProfileFormState, form: FormData)
   // Results in minutes rather than at the next scheduled run. Never blocks or fails the save.
   const run = await requestDiscoveryRun();
   console.log(`[profile-save] ${JSON.stringify({ discoveryRun: run })}`);
+  revalidatePath('/', 'layout');
   redirect(safeNextPath(text('next'), '/home'));
 }
 

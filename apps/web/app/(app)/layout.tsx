@@ -1,6 +1,6 @@
 import { getWhatsAppLink, whatsappConfigFromEnv } from '@gencut/services';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
 import { db } from '../../lib/db.ts';
 import { requireSession } from '../../lib/session.ts';
 import { AskGenCut } from './ask-gencut.tsx';
@@ -21,12 +21,23 @@ const NAV = [
   { href: '/profile', label: 'Profile', short: 'Profile', icon: 'profile' },
 ] as const;
 
-export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { ctx, workspace } = await requireSession();
+async function WorkspaceName() {
+  const { workspace } = await requireSession();
+  return workspace.workspaceName;
+}
+
+async function Ask() {
+  const { ctx } = await requireSession();
   const [whatsapp, config] = [await getWhatsAppLink(db(), ctx), whatsappConfigFromEnv(process.env)];
   // The chat opens only for an agent whose number is linked, and only where a business number is configured.
-  const chatUrl = whatsapp.number && config?.displayNumber ? `https://wa.me/${config.displayNumber}` : null;
+  return <AskGenCut chatUrl={whatsapp.number && config?.displayNumber ? `https://wa.me/${config.displayNumber}` : null} />;
+}
 
+/**
+ * The frame waits for nothing, so it and the loading screen appear before any query finishes (D-041).
+ * It shows no data of its own: each page checks the session itself, and so do the two parts below.
+ */
+export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-28 md:pl-60">
       {/* Desktop: a fixed sidebar. */}
@@ -37,7 +48,11 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         </Link>
         <SideNav items={NAV} />
         <div className="mt-auto rounded-2xl border border-glass p-3.5 text-sm">
-          <p className="truncate font-semibold">{workspace.workspaceName}</p>
+          <p className="truncate font-semibold">
+            <Suspense fallback={<span aria-hidden="true">&nbsp;</span>}>
+              <WorkspaceName />
+            </Suspense>
+          </p>
           <form action="/auth/sign-out" method="post">
             <button type="submit" className="mt-1 min-h-9 text-ink-soft hover:text-ink">
               Sign out
@@ -64,7 +79,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <main className="mx-auto max-w-5xl px-5 py-8 md:px-10">{children}</main>
 
       <TabBar items={NAV} />
-      <AskGenCut chatUrl={chatUrl} />
+      <Suspense>
+        <Ask />
+      </Suspense>
     </div>
   );
 }
